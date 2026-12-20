@@ -54,8 +54,11 @@
 <script>
 {
   const canvas = document.getElementById("unity-canvas"), loading = document.getElementById("loading"), bar = document.getElementById("bar"), step = document.getElementById("step");
-  // Au-delà de 2, l'œil ne voit plus la différence et le téléphone chauffe.
-  const density = Math.min(window.devicePixelRatio || 1, 2);
+  // Pleine finesse de l'écran : les textes et les boutons restent nets. Le jeu dessine le décor un peu moins finement
+  // selon la qualité choisie dans ses réglages, pour que le téléphone ne chauffe pas.
+  const density = Math.min(window.devicePixelRatio || 1, 3);
+  // Demande au navigateur de ne jamais effacer la partie, même quand la place manque.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   const frame = document.getElementById("frame"), detail = document.getElementById("detail");
 

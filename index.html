@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>STARFRONT</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STARFRONT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1533">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #1b1533; color: #f6eedf; font: 600 17px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+  body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1b1533; touch-action: none; outline: none; }
+  /* Mesure de l'encoche : lue par le script, invisible. */
+  #edges { position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
+    padding: 20px 60px; }
+  #loading { background: radial-gradient(90% 120% at 50% 110%, #3a2a78 0%, #241b45 45%, #1b1533 100%); transition: opacity .5s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  .planet { width: 92px; height: 92px; border-radius: 50%; position: relative; overflow: hidden; background: #2fbf9c; box-shadow: inset -16px -14px 0 rgba(27, 21, 51, .35); }
+  .planet::before { content: ""; position: absolute; top: 0; left: 0; width: 200%; height: 100%; animation: turn 7s linear infinite;
+    background: radial-gradient(22px 13px at 18% 30%, #b7a2ec 98%, transparent), radial-gradient(28px 15px at 38% 68%, #b7a2ec 98%, transparent),
+      radial-gradient(22px 13px at 68% 30%, #b7a2ec 98%, transparent), radial-gradient(28px 15px at 88% 68%, #b7a2ec 98%, transparent); }
+  @keyframes turn { to { transform: translateX(-50%); } }
+  h1 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: .04em; }
+  .track { width: min(320px, 70vw); height: 14px; border-radius: 7px; border: 2px solid #7a56d6; background: rgba(27, 21, 51, .7); overflow: hidden; }
+  #bar { width: 3%; height: 100%; background: #ffcb52; transition: width .2s; }
+  #step { margin: 0; color: #cfc4ea; font-size: 15px; min-height: 1.4em; max-width: 30em; }
+  #detail { margin: 0; color: #9d8fc4; font-size: 12px; font-weight: 400; max-width: 46em; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  @media (max-height: 300px) { .planet { width: 60px; height: 60px; } h1 { font-size: 26px; } }
+  @media (prefers-reduced-motion: reduce) { .planet::before { animation: none; } }
+</style>
+</head>
+<body>
+<div id="edges"></div>
+<div id="frame">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading" class="cover">
+    <div class="planet"></div>
+    <h1>STARFRONT</h1>
+    <div class="track"><div id="bar"></div></div>
+    <p id="step">Téléchargement du jeu…</p>
+    <p id="detail"></p>
+  </div>
+</div>
+<script>
+{
+  const canvas = document.getElementById("unity-canvas"), loading = document.getElementById("loading"), bar = document.getElementById("bar"), step = document.getElementById("step");
+  // Au-delà de 2, l'œil ne voit plus la différence et le téléphone chauffe.
+  const density = Math.min(window.devicePixelRatio || 1, 2);
+
+  const frame = document.getElementById("frame"), detail = document.getElementById("detail");
+
+  // Le jeu se joue à l'horizontale. Sur un téléphone tenu droit, ou dont la rotation est verrouillée, la page couche le jeu elle-même :
+  // il suffit de tourner l'appareil, le haut vers la gauche.
+  let turned = false, wide = innerWidth, high = innerHeight;
+  const arrange = () => {
+    wide = innerWidth; high = innerHeight;
+    turned = high > wide && matchMedia("(pointer: coarse)").matches;
+    frame.style.width = turned ? high + "px" : "100%";
+    frame.style.height = turned ? wide + "px" : "100%";
+    frame.style.transform = turned ? "translateX(" + wide + "px) rotate(90deg)" : "none";
+    // Lu par le jeu (StarfrontPage.jslib) : bords à éviter, dans l'ordre gauche, haut, droite, bas, en pixels de rendu.
+    const edges = getComputedStyle(document.getElementById("edges"));
+    const [top, right, bottom, left] = [edges.paddingTop, edges.paddingRight, edges.paddingBottom, edges.paddingLeft].map(value => (parseFloat(value) || 0) * density);
+    window.starfrontInsets = turned ? [top, right, bottom, left] : [left, top, right, bottom];
+  };
+  arrange();
+  addEventListener("resize", arrange);
+  addEventListener("orientationchange", () => setTimeout(arrange, 300));
+
+  // Le jeu mesure la toile et les doigts comme si rien n'était couché.
+  canvas.getBoundingClientRect = () => turned ? new DOMRect(0, 0, high, wide) : new DOMRect(0, 0, wide, high);
+  const straightened = new WeakSet();
+  const straighten = point => {
+    if (straightened.has(point)) return;
+    straightened.add(point);
+    const x = point.clientY, y = wide - point.clientX;
+    for (const name of ["clientX", "pageX", "screenX"]) Object.defineProperty(point, name, { configurable: true, value: x });
+    for (const name of ["clientY", "pageY", "screenY"]) Object.defineProperty(point, name, { configurable: true, value: y });
+  };
+  for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"])
+    addEventListener(name, event => { if (turned) for (const touch of [...event.touches, ...event.changedTouches]) straighten(touch); }, { capture: true, passive: false });
+  for (const name of ["mousedown", "mousemove", "mouseup", "click"])
+    addEventListener(name, event => { if (turned) straighten(event); }, { capture: true });
+
+  // Safari : ni zoom de la page ni menu quand on garde le doigt appuyé.
+  for (const name of ["gesturestart", "gesturechange", "dblclick", "contextmenu"]) document.addEventListener(name, event => event.preventDefault(), { passive: false });
+  document.addEventListener("touchmove", event => event.preventDefault(), { passive: false });
+
+  // Unity range la partie sous un nom tiré de l'adresse de la page. Un nom fixe la retrouve même si l'hébergeur change le chemin d'une version à l'autre.
+  try { Object.defineProperty(document, "URL", { configurable: true, get: () => location.origin + "/starfront/" }); } catch (error) { console.warn(error); }
+
+  const fail = (message, cause) => {
+    loading.classList.remove("done");
+    step.textContent = message;
+    detail.textContent = (cause ? String(cause.message || cause).slice(0, 300) + " · " : "") + navigator.userAgent;
+    bar.parentElement.style.display = "none";
+  };
+  canvas.addEventListener("webglcontextlost", () => fail("Le téléphone a repris la mémoire du jeu. Recharge la page : ta partie est enregistrée."));
+  const config = {
+    dataUrl: "Build/starfront.data",
+    frameworkUrl: "Build/starfront.framework.js",
+    codeUrl: "Build/starfront.wasm",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "STARFRONT",
+    productName: "STARFRONT",
+    productVersion: "0.1.0",
+    devicePixelRatio: density,
+    matchWebGLToCanvasSize: true,
+    // La partie est gardée par le navigateur dès que le jeu l'enregistre.
+    autoSyncPersistentDataPath: true,
+    showBanner: (message, type) => { if (type === "error") fail("Le jeu s'est arrêté. Recharge la page pour reprendre.", message); console.log(message); }
+  };
+
+  const loader = document.createElement("script");
+  loader.src = "Build/starfront.loader.js";
+  loader.onerror = () => fail("Téléchargement impossible. Vérifie ta connexion, puis recharge la page.");
+  loader.onload = () => createUnityInstance(canvas, config, progress => {
+    bar.style.width = Math.max(3, progress * 100) + "%";
+    step.textContent = progress >= 0.9 ? "Atterrissage…" : "Téléchargement du jeu… " + Math.round(progress / 0.9 * 100) + " %";
+  }).then(instance => {
+    window.starfront = instance;
+    loading.classList.add("done");
+  }).catch(error => {
+    console.error(error);
+    fail("Ce navigateur n'a pas pu lancer le jeu.", error);
+  });
+  if (typeof WebAssembly === "undefined") fail("Ce navigateur bloque le jeu. Sur iPhone, c'est le cas du mode Isolement.");
+  else document.body.appendChild(loader);
+}
+</script>
+</body>
+</html>

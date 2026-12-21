@@ -14,8 +14,9 @@
 <link rel="icon" type="image/png" href="icon.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   html, body { margin: 0; height: 100%; background: #1b1533; color: #f6eedf; font: 600 17px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
-  body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1b1533; touch-action: none; outline: none; }
   /* Mesure de l'encoche : lue par le script, invisible. */
@@ -76,17 +77,31 @@
     const [top, right, bottom, left] = [edges.paddingTop, edges.paddingRight, edges.paddingBottom, edges.paddingLeft].map(value => (parseFloat(value) || 0) * density);
     window.starfrontInsets = turned ? [top, right, bottom, left] : [left, top, right, bottom];
   };
+  // Safari peut faire glisser la page (clavier du nom, barre d'adresse, rebond) : la toile se décale et les doigts
+  // tombent à côté des boutons. La page revient toujours à sa place, et chaque mesure part de la vraie position de la toile.
+  const settle = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.scrollingElement) document.scrollingElement.scrollTop = 0; };
+  const rearrange = () => { settle(); arrange(); };
   arrange();
-  addEventListener("resize", arrange);
-  addEventListener("orientationchange", () => setTimeout(arrange, 300));
+  addEventListener("resize", rearrange);
+  addEventListener("scroll", settle, { passive: true });
+  addEventListener("orientationchange", () => setTimeout(rearrange, 300));
+  addEventListener("focusout", () => setTimeout(rearrange, 60));
+  addEventListener("pageshow", rearrange);
+  if (window.visualViewport) for (const name of ["resize", "scroll"]) visualViewport.addEventListener(name, () => setTimeout(rearrange, 0));
 
   // Le jeu mesure la toile et les doigts comme si rien n'était couché.
-  canvas.getBoundingClientRect = () => turned ? new DOMRect(0, 0, high, wide) : new DOMRect(0, 0, wide, high);
+  const measure = Element.prototype.getBoundingClientRect;
+  canvas.getBoundingClientRect = () => {
+    if (!turned) return measure.call(canvas);
+    const box = measure.call(frame);
+    return new DOMRect(0, 0, box.height, box.width);
+  };
   const straightened = new WeakSet();
   const straighten = point => {
     if (straightened.has(point)) return;
     straightened.add(point);
-    const x = point.clientY, y = wide - point.clientX;
+    const box = measure.call(frame);
+    const x = point.clientY - box.top, y = box.right - point.clientX;
     for (const name of ["clientX", "pageX", "screenX"]) Object.defineProperty(point, name, { configurable: true, value: x });
     for (const name of ["clientY", "pageY", "screenY"]) Object.defineProperty(point, name, { configurable: true, value: y });
   };

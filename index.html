@@ -55,9 +55,10 @@
 <script>
 {
   const canvas = document.getElementById("unity-canvas"), loading = document.getElementById("loading"), bar = document.getElementById("bar"), step = document.getElementById("step");
-  // Pleine finesse de l'écran : les textes et les boutons restent nets. Le jeu dessine le décor un peu moins finement
-  // selon la qualité choisie dans ses réglages, pour que le téléphone ne chauffe pas.
-  const density = Math.min(window.devicePixelRatio || 1, 3);
+  // Deux pixels par point au plus : les textes et les boutons restent nets, et un téléphone à écran très dense (×3)
+  // dessine plus de deux fois moins de pixels, ce qui le rend bien plus fluide. Le jeu dessine en plus le décor
+  // un peu moins finement selon la qualité choisie dans ses réglages, pour que le téléphone ne chauffe pas.
+  const density = Math.min(window.devicePixelRatio || 1, 2);
   // Demande au navigateur de ne jamais effacer la partie, même quand la place manque.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 

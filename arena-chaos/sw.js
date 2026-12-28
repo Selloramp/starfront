@@ -1,6 +1,6 @@
 // Garde les gros fichiers du jeu dans le téléphone. Leur nom contient leur empreinte : une nouvelle version = de nouveaux noms.
 const CACHE = "arena-chaos";
-const KEEP = /*garder*/["Build/32f870a98c.data.bin", "Build/80e8361c69.wasm.bin", "Build/bcd8d85685.framework.js", "Build/b20ac8aa17.loader.js"]/**/;
+const KEEP = /*garder*/["Build/0268be8eb9.data.bin", "Build/bba98803da.wasm.bin", "Build/a914e77287.framework.js", "Build/b20ac8aa17.loader.js"]/**/;
 
 // À l'installation : la page et les petits fichiers, pour pouvoir démarrer même sans réseau.
 self.addEventListener("install", event => event.waitUntil((async () => {

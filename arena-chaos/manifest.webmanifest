@@ -1,0 +1,17 @@
+{
+ "name": "ARENA CHAOS",
+ "short_name": "ARENA CHAOS",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#1b1a33",
+ "theme_color": "#1b1a33",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

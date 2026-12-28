@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ARENA CHAOS</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1a33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ARENA CHAOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #1b1a33; color: #fff; font: 500 16px/1.4 system-ui, sans-serif; }
+  body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1b1a33; touch-action: none; outline: none; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px 48px; text-align: center;
+    background: linear-gradient(100deg, #2f62d9 0 46%, #1b1a33 46.3% 53.7%, #d9404f 54%); transition: opacity .4s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  h1 { margin: 0; font-size: 40px; font-weight: 800; line-height: 1.05; }
+  .panel { background: #1b1a33; padding: 18px 28px 20px; border-radius: 14px; display: grid; gap: 12px; justify-items: center; }
+  .track { width: min(300px, 60vw); height: 12px; border-radius: 6px; background: #3a3654; overflow: hidden; }
+  #bar { width: 3%; height: 100%; background: #ffcc40; transition: width .2s; }
+  #step { margin: 0; }
+  #detail { margin: 0; font-size: 13px; color: #c9c5dc; max-width: 40em; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  #detail:empty { display: none; }
+  /* Mesure de l'encoche : lue par le script, invisible. */
+  #edges { position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  /* Mode d'emploi, montré seulement dans Safari sur iPhone. */
+  #install { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: linear-gradient(100deg, #2f62d9 0 46%, #1b1a33 46.3% 53.7%, #d9404f 54%); }
+  #install.open { display: flex; }
+  #install .panel { max-width: 24em; gap: 14px; }
+  #install img { width: 84px; height: 84px; border-radius: 19px; }
+  #install h2 { margin: 0; font-size: 24px; line-height: 1.15; }
+  #install ol { margin: 0; padding-left: 1.3em; text-align: left; display: grid; gap: 6px; }
+  #install button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #3a3654; color: #fff; font: inherit; }
+  @media (max-height: 420px) { #install img { display: none; } }
+</style>
+</head>
+<body>
+<div id="edges"></div>
+<div id="frame">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading">
+    <div class="panel">
+      <h1>ARENA CHAOS</h1>
+      <div class="track"><div id="bar"></div></div>
+      <p id="step">Téléchargement du jeu…</p>
+      <p id="detail"></p>
+    </div>
+  </div>
+</div>
+<div id="install">
+  <div class="panel">
+    <img src="icon.png" alt="">
+    <h2>Installe ARENA CHAOS</h2>
+    <ol>
+      <li>Touche le bouton Partager de Safari</li>
+      <li>Choisis « Sur l'écran d'accueil »</li>
+      <li>Lance le jeu avec sa nouvelle icône</li>
+    </ol>
+    <button id="here" type="button">Jouer ici sans installer</button>
+  </div>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const canvas = $("unity-canvas"), frame = $("frame"), loading = $("loading"), bar = $("bar"), step = $("step"), detail = $("detail");
+  // Au-delà de 1,6, l'image ne semble pas plus nette sur un téléphone, mais le jeu rame.
+  const density = Math.min(window.devicePixelRatio || 1, 1.6);
+
+  // Le jeu se joue à l'horizontale. Sur un téléphone tenu droit, la page couche le jeu elle-même.
+  let turned = false, wide = innerWidth, high = innerHeight;
+  const arrange = () => {
+    wide = innerWidth; high = innerHeight;
+    turned = high > wide && matchMedia("(pointer: coarse)").matches;
+    frame.style.width = turned ? high + "px" : "100%";
+    frame.style.height = turned ? wide + "px" : "100%";
+    frame.style.transform = turned ? "translateX(" + wide + "px) rotate(90deg)" : "none";
+    // Lu par le jeu (PageJeu.jslib) : part de l'écran cachée à gauche, en haut, à droite, en bas.
+    const edges = getComputedStyle($("edges"));
+    const [top, right, bottom, left] = [edges.paddingTop, edges.paddingRight, edges.paddingBottom, edges.paddingLeft].map(value => parseFloat(value) || 0);
+    window.arenaInsets = turned ? [top / high, right / wide, bottom / high, left / wide] : [left / wide, top / high, right / wide, bottom / high];
+  };
+  // Safari peut faire glisser la page : elle revient toujours à sa place.
+  const settle = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.scrollingElement) document.scrollingElement.scrollTop = 0; };
+  const rearrange = () => { settle(); arrange(); };
+  arrange();
+  addEventListener("resize", rearrange);
+  addEventListener("scroll", settle, { passive: true });
+  addEventListener("orientationchange", () => setTimeout(rearrange, 300));
+  addEventListener("pageshow", rearrange);
+
+  // STARFRONT vit à la même adresse : chaque jeu garde sa propre armoire de sauvegardes, aucun ne peut toucher à l'autre.
+  for (const name of ["open", "deleteDatabase"]) {
+    const original = IDBFactory.prototype[name];
+    IDBFactory.prototype[name] = function (base, ...rest) { return original.call(this, "arena-chaos:" + base, ...rest); };
+  }
+
+  // Unity range la partie sous un nom tiré de l'adresse : un nom fixe la retrouve d'une version à l'autre.
+  try { Object.defineProperty(document, "URL", { configurable: true, get: () => location.origin + "/arena-chaos/" }); } catch (error) { console.warn(error); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // Unity mesure la toile et les doigts comme si rien n'était couché.
+  canvas.getBoundingClientRect = () => turned ? new DOMRect(0, 0, high, wide) : new DOMRect(0, 0, wide, high);
+  const straightened = new WeakSet();
+  const straighten = point => {
+    if (straightened.has(point)) return;
+    straightened.add(point);
+    const x = point.clientY, y = wide - point.clientX;
+    for (const name of ["clientX", "pageX", "screenX"]) Object.defineProperty(point, name, { configurable: true, value: x });
+    for (const name of ["clientY", "pageY", "screenY"]) Object.defineProperty(point, name, { configurable: true, value: y });
+  };
+  for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"])
+    addEventListener(name, event => { if (turned) for (const touch of [...event.touches, ...event.changedTouches]) straighten(touch); }, { capture: true, passive: false });
+  for (const name of ["mousedown", "mousemove", "mouseup", "click"])
+    addEventListener(name, event => { if (turned) straighten(event); }, { capture: true });
+
+  // Safari : ni zoom de la page ni menu quand on garde le doigt appuyé.
+  for (const name of ["gesturestart", "gesturechange", "dblclick", "contextmenu", "touchmove"])
+    document.addEventListener(name, event => event.preventDefault(), { passive: false });
+
+  const fail = (message, cause) => {
+    loading.classList.remove("done");
+    step.textContent = message;
+    detail.textContent = cause ? String(cause.message || cause).slice(0, 300) : "";
+    bar.parentElement.style.display = "none";
+  };
+  canvas.addEventListener("webglcontextlost", () => fail("Le téléphone a manqué de mémoire. Recharge la page."));
+
+  const packs = /*packs*/{"data": {"file": "Build/4d8ff2b7bc.data.bin", "size": 26060721}, "wasm": {"file": "Build/72641b8bb5.wasm.bin", "size": 11079044}, "framework": {"file": "Build/e714ec7044.framework.js", "size": 0}, "loader": {"file": "Build/90ba42d46f.loader.js", "size": 0}}/**/;
+  const config = {
+    dataUrl: "Build/Web.data",
+    frameworkUrl: packs.framework.file,
+    codeUrl: "Build/Web.wasm",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "ARENA CHAOS",
+    productName: "ARENA CHAOS",
+    productVersion: "0.1",
+    devicePixelRatio: density,
+    matchWebGLToCanvasSize: true,
+    cacheControl: () => "no-store",
+    showBanner: (message, type) => { if (type === "error") fail("Le jeu s'est arrêté. Recharge la page.", message); }
+  };
+
+  // Les gros fichiers sont compressés d'avance ; leur nom change à chaque version, le téléphone garde les bons.
+  const download = window.fetch.bind(window);
+  const expected = Object.values(packs).reduce((sum, pack) => sum + pack.size, 0);
+  let received = 0;
+  const show = share => {
+    bar.style.width = Math.min(95, Math.max(3, share * 95)) + "%";
+    step.textContent = share >= 0.999 ? "Ouverture de l'arène…" : "Téléchargement du jeu… " + Math.floor(share * 100) + " %";
+  };
+  const unpack = async (pack, type) => {
+    const answer = await download(pack.file);
+    if (!answer.ok) throw new Error("Fichier introuvable : " + answer.status);
+    const counter = new TransformStream({ transform(bytes, out) { received += bytes.length; show(received / expected); out.enqueue(bytes); } });
+    return new Response(answer.body.pipeThrough(counter).pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": type } });
+  };
+  window.fetch = (target, options) => {
+    const url = String(target && target.url || target);
+    return url.endsWith("Build/Web.data") ? unpack(packs.data, "application/octet-stream")
+      : url.endsWith("Build/Web.wasm") ? unpack(packs.wasm, "application/wasm")
+      : download(target, options);
+  };
+
+  const loader = document.createElement("script");
+  loader.src = packs.loader.file;
+  loader.onerror = () => fail("Téléchargement impossible. Vérifie ta connexion, puis recharge la page.");
+  loader.onload = () => createUnityInstance(canvas, config, () => {
+  }).then(() => loading.classList.add("done"))
+    .catch(error => { console.error(error); fail("Ce navigateur n'a pas pu lancer le jeu.", error); });
+
+  const start = () => {
+    if (typeof WebAssembly === "undefined") fail("Ce navigateur bloque le jeu. Sur iPhone, c'est le cas du mode Isolement.");
+    else if (typeof DecompressionStream === "undefined") fail("Ce navigateur est trop ancien. Sur iPhone, il faut iOS 16.4 ou plus récent.");
+    else document.body.appendChild(loader);
+  };
+
+  // Garde le jeu dans le téléphone : les lancements suivants ne retéléchargent rien.
+  const ready = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => {}) : Promise.resolve();
+  const patient = Promise.race([ready, new Promise(done => setTimeout(done, 2500))]);
+
+  const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+  if (phone && !installed) {
+    $("install").classList.add("open");
+    $("here").onclick = () => { $("install").classList.remove("open"); patient.then(start); };
+  } else patient.then(start);
+}
+</script>
+</body>
+</html>

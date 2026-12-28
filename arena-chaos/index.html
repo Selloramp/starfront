@@ -73,8 +73,8 @@
 {
   const $ = id => document.getElementById(id);
   const canvas = $("unity-canvas"), frame = $("frame"), loading = $("loading"), bar = $("bar"), step = $("step"), detail = $("detail");
-  // Au-delà de 1,6, l'image ne semble pas plus nette sur un téléphone, mais le jeu rame.
-  const density = Math.min(window.devicePixelRatio || 1, 1.6);
+  // La vraie finesse de l'écran : l'interface est nette, et le jeu allège lui-même le décor s'il le faut (AutoQuality).
+  const density = Math.min(window.devicePixelRatio || 1, 3);
 
   // Le jeu se joue à l'horizontale. Sur un téléphone tenu droit, la page couche le jeu elle-même.
   let turned = false, wide = innerWidth, high = innerHeight;
@@ -135,7 +135,7 @@
   };
   canvas.addEventListener("webglcontextlost", () => fail("Le téléphone a manqué de mémoire. Recharge la page."));
 
-  const packs = /*packs*/{"data": {"file": "Build/4d8ff2b7bc.data.bin", "size": 26060721}, "wasm": {"file": "Build/72641b8bb5.wasm.bin", "size": 11079044}, "framework": {"file": "Build/e714ec7044.framework.js", "size": 0}, "loader": {"file": "Build/90ba42d46f.loader.js", "size": 0}}/**/;
+  const packs = /*packs*/{"data": {"file": "Build/32f870a98c.data.bin", "size": 26727128}, "wasm": {"file": "Build/80e8361c69.wasm.bin", "size": 10967910}, "framework": {"file": "Build/bcd8d85685.framework.js", "size": 0}, "loader": {"file": "Build/b20ac8aa17.loader.js", "size": 0}}/**/;
   const config = {
     dataUrl: "Build/Web.data",
     frameworkUrl: packs.framework.file,
